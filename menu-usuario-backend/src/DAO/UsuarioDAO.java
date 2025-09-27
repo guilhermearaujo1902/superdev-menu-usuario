@@ -5,6 +5,7 @@ import util.ConnectionFactory;
 
 import java.sql.Connection;
 import java.sql.PreparedStatement;
+import java.sql.ResultSet;
 import java.sql.SQLException;
 
 public class UsuarioDAO {
@@ -24,7 +25,7 @@ public class UsuarioDAO {
         PreparedStatement stmt = null;
         String sql = "" +
                 "INSERT INTO usuario (nome, email, senha, tentativas, status) " +
-                "VALUES (?,?,?,?,?) ";
+                "VALUES (?,?,MD5(?),?,?) ";
         try {
             stmt = this.conn.prepareStatement(sql);
             stmt.setString(1, usuario.getNome());
@@ -38,6 +39,63 @@ public class UsuarioDAO {
             throw new Exception(e.getMessage());
         } finally {
              ConnectionFactory.closeConnection(this.conn, stmt, null);
+        }
+    }
+
+    public Usuario realizarLogin (String email, String senha) throws Exception {
+        Usuario usuarioValido = null;
+        PreparedStatement stmt = null;
+        ResultSet rs = null;
+        String sql = "" +
+                "SELECT * FROM usuario " +
+                "WHERE " +
+                "   email = ? " +
+                "   AND senha = MD5(?) ";
+        try {
+            stmt = this.conn.prepareStatement(sql);
+            stmt.setString(1, email);
+            stmt.setString(2, senha);
+            rs = stmt.executeQuery();
+            if (rs.next()) {
+                usuarioValido = new Usuario();
+                usuarioValido.setId(rs.getInt("id"));
+                usuarioValido.setNome(rs.getString("nome"));
+                usuarioValido.setEmail(rs.getString("email"));
+                usuarioValido.setStatus(rs.getBoolean("status"));
+            }
+        } catch (SQLException e) {
+            throw new Exception(e.getMessage());
+        }
+        return usuarioValido;
+    }
+
+    public boolean verificarEmail (String email) throws Exception {
+        PreparedStatement stmt = null;
+        ResultSet rs = null;
+        String sql = "SELECT * FROM usuario WHERE email = ?";
+        try {
+            stmt = this.conn.prepareStatement(sql);
+            stmt.setString(1, email);
+            rs = stmt.executeQuery();
+            if (rs.next()) {
+                return true;
+            } else {
+                return false;
+            }
+        } catch (SQLException e) {
+            throw new Exception(e.getMessage());
+        }
+    }
+
+    public void adicionarTentativa (String email) throws Exception {
+        PreparedStatement stmt = null;
+        String sql = "UPDATE usuario SET tentativas = tentativas + 1 WHERE email = ?";
+        try {
+            stmt = this.conn.prepareStatement(sql);
+            stmt.setString(1, email);
+            stmt.execute();
+        } catch (SQLException e) {
+            throw new Exception(e.getMessage());
         }
     }
 
